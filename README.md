@@ -4,10 +4,20 @@ Plataforma integral de gestión para **Mandrágora Cafetería · Repostería**, 
 
 ---
 
+## Documentación y Guías
+
+- **[Manual de Instalación](docs/MANUAL_INSTALACION.md)** — Requisitos, configuración de `.env`, arranque de backend/frontend y solución de problemas.
+- **[Documentación Técnica y Funcional](docs/DOCUMENTACION_PROYECTO.md)** — Arquitectura, esquema de base de datos, referencia de API REST/WebSockets, paleta oficial y flujo Git.
+
+---
+
 ## Arquitectura del Repositorio
 
 ```text
 .
+├── docs/
+│   ├── MANUAL_INSTALACION.md
+│   └── DOCUMENTACION_PROYECTO.md
 ├── cafeteria-backend/     # API REST, WebSockets (Cocina/Caja) y modelos Mongoose
 ├── cafeteria-frontend/    # Aplicación web: Menú QR, POS/Caja, Cocina (KDS) y Finanzas
 ├── .github/
@@ -27,27 +37,20 @@ Plataforma integral de gestión para **Mandrágora Cafetería · Repostería**, 
 
 ---
 
-## Puesta en Marcha Local
+## Arranque Rápido
 
-### 1. Backend (`cafeteria-backend`)
 ```bash
-cd cafeteria-backend
-cp .env.example .env   # Configura MONGODB_URI con tu cadena de conexión
+# 1. Backend (en cafeteria-backend/)
+cp .env.example .env
 npm install
 npm run start:dev
-```
-- API disponible en `http://localhost:3000`
-- Documentación Swagger en `http://localhost:3000/api`
 
-### 2. Frontend (`cafeteria-frontend`)
-```bash
-cd cafeteria-frontend
+# 2. Frontend (en cafeteria-frontend/)
 npm install
 npm run dev
 ```
-- Aplicación disponible en `http://localhost:5173`
 
-> Si el backend no se encuentra activo localmente, el frontend activa automáticamente un **Modo Demo Local** (`localStorage`) para pruebas visuales.
+Consulta todos los detalles en el **[Manual de Instalación](docs/MANUAL_INSTALACION.md)**.
 
 ---
 
@@ -60,11 +63,3 @@ npm run dev
 | `dev/manuel` | Desarrollo individual de funcionalidades | **Manuel** |
 | `dev/derek` | Desarrollo individual de funcionalidades | **Derek** |
 | `dev/diego` | Desarrollo individual de funcionalidades | **Diego** |
-
-### Reglas recomendadas de colaboración
-1. Trabaja siempre sobre tu rama asignada (`dev/manuel`, `dev/derek` o `dev/diego`) o crea ramas temporales `feat/<nombre>` desde `main`.
-2. Antes de hacer push, verifica localmente:
-   - Backend: `npm run build`
-   - Frontend: `npm run lint` y `npm run build`
-3. Abre un **Pull Request** hacia `main` para revisión entre compañeros antes de promover cambios a `production`.
-4. **Nunca** subas archivos `.env` ni credenciales reales al repositorio.
