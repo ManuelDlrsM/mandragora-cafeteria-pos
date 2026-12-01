@@ -377,12 +377,46 @@ export const mandragoraApi = {
     try {
       const res = await axiosClient.patch<Comanda>(`/orders/${id}/estado`, { estado });
       setConnectionMode('api');
-      return res.data;
+      return { ...res.data, estado: normalizeEstadoComanda(res.data.estado) };
     } catch (err) {
       if (!isNetworkOrServerUnavailable(err)) throw err;
       setConnectionMode('demo');
       const orders = loadLocal(STORAGE_KEYS.orders, INITIAL_DEMO_ORDERS);
       const updated = orders.map((o) => (o._id === id ? { ...o, estado } : o));
+      saveLocal(STORAGE_KEYS.orders, updated);
+      const found = updated.find((o) => o._id === id);
+      if (!found) throw new Error('Comanda no encontrada', { cause: err });
+      return found;
+    }
+  },
+
+  async updateOrderItems(
+    id: string,
+    items: ItemOrdenDto[],
+    clienteOMesa?: string
+  ): Promise<Comanda> {
+    try {
+      const res = await axiosClient.patch<Comanda>(`/orders/${id}/items`, {
+        items,
+        ...(clienteOMesa ? { clienteOMesa } : {}),
+      });
+      setConnectionMode('api');
+      return { ...res.data, estado: normalizeEstadoComanda(res.data.estado) };
+    } catch (err) {
+      if (!isNetworkOrServerUnavailable(err)) throw err;
+      setConnectionMode('demo');
+      const total = items.reduce((acc, item) => acc + item.cantidad * item.precioUnitario, 0);
+      const orders = loadLocal(STORAGE_KEYS.orders, INITIAL_DEMO_ORDERS);
+      const updated = orders.map((o) =>
+        o._id === id
+          ? {
+              ...o,
+              items,
+              total,
+              ...(clienteOMesa ? { clienteOMesa } : {}),
+            }
+          : o
+      );
       saveLocal(STORAGE_KEYS.orders, updated);
       const found = updated.find((o) => o._id === id);
       if (!found) throw new Error('Comanda no encontrada', { cause: err });

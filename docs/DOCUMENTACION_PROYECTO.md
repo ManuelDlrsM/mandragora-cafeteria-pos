@@ -168,7 +168,8 @@ La documentación interactiva completa está disponible en `http://localhost:300
 | :--- | :--- | :--- |
 | `POST` | `/orders` | Crea una comanda (`CreateOrderDto`), calcula `total` y emite evento WS `'nueva orden'` a la sala `'cocina'`. |
 | `GET` | `/orders` | Lista comandas ordenadas de más reciente a más antigua. Admite filtro opcional `?estado=...`. |
-| `PATCH` | `/orders/:id/estado` | Cambia el estado (`UpdateOrderStatusDTO`) y emite evento WS `'OrdenActualizada'` a la sala `'caja'`. |
+| `PATCH` | `/orders/:id/items` | Actualiza la lista de productos de una comanda activa (`UpdateOrderItemsDto`: agregar, cambiar o quitar artículos), recalcula `total` y emite `'OrdenActualizada'`. |
+| `PATCH` | `/orders/:id/estado` | Cambia el estado (`UpdateOrderStatusDTO`: incluye `'Cancelada'`) y emite evento WS `'OrdenActualizada'` a las salas `'caja'` y `'cocina'`. |
 
 ### 6.3 Endpoints de Finanzas (`/finances`)
 | Método | Ruta | Descripción |
@@ -180,7 +181,7 @@ La documentación interactiva completa está disponible en `http://localhost:300
 ### 6.4 Eventos WebSocket (`KitchenGateway`)
 - **Unirse a sala:** cliente emite `join-room` con `'cocina'` o `'caja'`.
 - **Nueva comanda:** servidor emite `'nueva orden'` hacia `'cocina'` al crear una orden en `POST /orders`.
-- **Cambio de estado:** servidor emite `'OrdenActualizada'` hacia `'caja'` al actualizar estado en `PATCH /orders/:id/estado`.
+- **Cambio de estado o modificación de productos:** servidor emite `'OrdenActualizada'` hacia `'caja'` y `'cocina'` al ejecutar `PATCH /orders/:id/estado` o `PATCH /orders/:id/items`.
 
 ---
 

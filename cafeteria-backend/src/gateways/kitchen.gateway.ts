@@ -16,7 +16,7 @@ export class KitchenGateway implements OnGatewayConnection, OnGatewayDisconnect{
 
 
     notificarCambioEstado(orden: any){
-        this.server.to('caja').emit("OrdenActualizada", orden)
+        this.server.to('caja').to('cocina').emit("OrdenActualizada", orden)
         return "Orden actualizada correctamente"
     }
 

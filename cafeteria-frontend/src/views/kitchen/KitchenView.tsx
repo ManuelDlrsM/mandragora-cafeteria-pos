@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { OrderCaptureModal } from '../../components/pos/OrderCaptureModal';
 import { API_URL, mandragoraApi } from '../../services/mandragoraApi';
 import type { Comanda, EstadoComanda } from '../../types';
 
@@ -12,6 +13,9 @@ const ESTADO_HEADER: Record<'Pendiente' | 'En Preparacion' | 'Lista', string> = 
 export const KitchenView: React.FC = () => {
   const [ordenes, setOrdenes] = useState<Comanda[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [editingOrder, setEditingOrder] = useState<Comanda | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [avisoCocina, setAvisoCocina] = useState<string | null>(null);
 
   const cargarOrdenes = useCallback(async () => {
     try {
@@ -55,6 +59,10 @@ export const KitchenView: React.FC = () => {
       cargarOrdenes();
     });
 
+    socket.on('OrdenActualizada', () => {
+      cargarOrdenes();
+    });
+
     return () => {
       active = false;
       socket.disconnect();
@@ -64,9 +72,28 @@ export const KitchenView: React.FC = () => {
   const cambiarEstado = async (id: string, nuevoEstado: EstadoComanda) => {
     try {
       await mandragoraApi.updateOrderStatus(id, nuevoEstado);
+      setConfirmCancelId(null);
+      if (nuevoEstado === 'Cancelada') {
+        setAvisoCocina('Comanda cancelada correctamente.');
+      }
       await cargarOrdenes();
     } catch (error) {
       console.error('Error al actualizar estado en cocina', error);
+    }
+  };
+
+  const quitarProducto = async (orden: Comanda, productoId: string, nombre: string) => {
+    const restantes = orden.items.filter((i) => i.productoId !== productoId);
+    if (restantes.length === 0) {
+      setConfirmCancelId(orden._id);
+      return;
+    }
+    try {
+      await mandragoraApi.updateOrderItems(orden._id, restantes);
+      setAvisoCocina(`Se quitó "${nombre}" de la comanda de ${orden.clienteOMesa}.`);
+      await cargarOrdenes();
+    } catch (error) {
+      console.error('Error al quitar producto desde cocina', error);
     }
   };
 
@@ -111,6 +138,19 @@ export const KitchenView: React.FC = () => {
           </button>
         </div>
       </header>
+
+      {avisoCocina && (
+        <div className="rounded-xl bg-mandragora-sage/10 border border-mandragora-sage/35 px-4 py-2.5 text-xs text-mandragora-espresso flex items-center justify-between">
+          <span>✓ {avisoCocina}</span>
+          <button
+            type="button"
+            onClick={() => setAvisoCocina(null)}
+            className="text-mandragora-bronze hover:text-mandragora-espresso font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {cargando ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -162,12 +202,12 @@ export const KitchenView: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Lista de productos */}
+                  {/* Lista de productos con opción rápida de quitar artículo individual */}
                   <ul className="p-5 space-y-2.5 text-sm text-mandragora-espresso">
                     {orden.items.map((item, idx) => (
                       <li
-                        key={idx}
-                        className="flex justify-between items-center border-b border-mandragora-parchment pb-2 last:border-b-0 last:pb-0"
+                        key={`${item.productoId}-${idx}`}
+                        className="flex justify-between items-center border-b border-mandragora-parchment pb-2 last:border-b-0 last:pb-0 gap-2"
                       >
                         <span className="font-medium">
                           <span className="inline-block min-w-6 font-bold text-mandragora-ochre">
@@ -175,12 +215,22 @@ export const KitchenView: React.FC = () => {
                           </span>
                           {item.nombre}
                         </span>
+                        {orden.items.length > 1 && (
+                          <button
+                            type="button"
+                            title={`Quitar ${item.nombre}`}
+                            onClick={() => quitarProducto(orden, item.productoId, item.nombre)}
+                            className="px-2 py-0.5 rounded-md text-xs text-mandragora-terracotta hover:bg-mandragora-terracotta/15 transition cursor-pointer shrink-0"
+                          >
+                            ✕
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-4 bg-mandragora-parchment/50 border-t border-mandragora-champagne flex gap-2">
+                <div className="p-4 bg-mandragora-parchment/50 border-t border-mandragora-champagne space-y-2">
                   {orden.estado === 'Pendiente' && (
                     <button
                       type="button"
@@ -204,11 +254,64 @@ export const KitchenView: React.FC = () => {
                       Lista para entrega · Esperando cobro en POS
                     </div>
                   )}
+
+                  {confirmCancelId === orden._id ? (
+                    <div className="flex items-center justify-between gap-2 bg-mandragora-terracotta/10 border border-mandragora-terracotta/40 rounded-xl px-3 py-2">
+                      <span className="text-[11px] font-semibold text-mandragora-terracotta">
+                        ¿Cancelar comanda?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCancelId(null)}
+                          className="px-2 py-1 text-[11px] text-mandragora-bronze hover:text-mandragora-espresso cursor-pointer"
+                        >
+                          No
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => cambiarEstado(orden._id, 'Cancelada')}
+                          className="px-2.5 py-1 rounded-lg bg-mandragora-terracotta text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Sí, cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingOrder(orden)}
+                        className="py-1.5 rounded-lg text-[11px] font-semibold border border-mandragora-champagne bg-white text-mandragora-espresso hover:bg-mandragora-parchment transition cursor-pointer"
+                      >
+                        Editar / Cambiar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelId(orden._id)}
+                        className="py-1.5 rounded-lg text-[11px] font-semibold border border-mandragora-terracotta/40 text-mandragora-terracotta hover:bg-mandragora-terracotta hover:text-white transition cursor-pointer"
+                      >
+                        Cancelar Comanda
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {editingOrder && (
+        <OrderCaptureModal
+          orderToEdit={editingOrder}
+          onClose={() => setEditingOrder(null)}
+          onOrderCreated={() => {
+            setEditingOrder(null);
+            setAvisoCocina('Comanda actualizada correctamente.');
+            cargarOrdenes();
+          }}
+        />
       )}
     </div>
   );
