@@ -235,6 +235,21 @@ export function subscribeConnectionMode(cb: (mode: ConnectionMode) => void): () 
   };
 }
 
+export function normalizeEstadoComanda(estado: string): EstadoComanda {
+  const clean = estado
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (clean === 'pendiente') return 'Pendiente';
+  if (clean === 'en preparacion') return 'En Preparacion';
+  if (clean === 'lista') return 'Lista';
+  if (clean === 'pagada') return 'Pagada';
+  if (clean === 'cancelada') return 'Cancelada';
+  return 'Pendiente';
+}
+
 export const mandragoraApi = {
   async getMenu(incluirInactivos = false): Promise<ItemMenu[]> {
     try {
@@ -313,11 +328,17 @@ export const mandragoraApi = {
         params: estado ? { estado } : undefined,
       });
       setConnectionMode('api');
-      return res.data;
+      return res.data.map((o) => ({
+        ...o,
+        estado: normalizeEstadoComanda(o.estado),
+      }));
     } catch (err) {
       if (!isNetworkOrServerUnavailable(err)) throw err;
       setConnectionMode('demo');
-      const orders = loadLocal(STORAGE_KEYS.orders, INITIAL_DEMO_ORDERS);
+      const orders = loadLocal(STORAGE_KEYS.orders, INITIAL_DEMO_ORDERS).map((o) => ({
+        ...o,
+        estado: normalizeEstadoComanda(o.estado),
+      }));
       const sorted = [...orders].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
