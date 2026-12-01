@@ -1,0 +1,236 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta oficial extraída de los logos Mandrágora (Bronce, Oro Antiguo, Espresso y Pergamino) */
+  --color-mandragora-espresso: #23170e;
+  --color-mandragora-bark: #3a2618;
+  --color-mandragora-bronze: #6e4b2a;
+  --color-mandragora-ochre: #9c7040;
+  --color-mandragora-gold: #c89b5e;
+  --color-mandragora-champagne: #e8d2a9;
+  --color-mandragora-parchment: #f4ebdc;
+  --color-mandragora-ivory: #fbf7f0;
+  --color-mandragora-sage: #4f7252;
+  --color-mandragora-terracotta: #9e4239;
+  --color-mandragora-amber: #b87b2d;
+
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-mandragora-ivory);
+    color: var(--color-mandragora-espresso);
+  }
+}
+
+/* Botón con acabado bronce metálico inspirado en el logotipo */
+.btn-mandragora {
+  background: linear-gradient(135deg, #6e4b2a 0%, #9c7040 48%, #c89b5e 100%);
+  color: #fbf7f0;
+  box-shadow: 0 4px 14px -3px rgba(58, 38, 24, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn-mandragora:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 18px -3px rgba(58, 38, 24, 0.45);
+}
+
+.btn-mandragora:active {
+  transform: translateY(1px);
+}
+
+/* ==================== ANIMACIONES MÁGICAS (MENÚ QR) ==================== */
+
+@keyframes leviosa {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes candleFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+
+@keyframes flameFlicker {
+  0%, 100% {
+    transform: scale(1) skewX(0deg);
+    opacity: 0.92;
+  }
+  25% {
+    transform: scale(1.08, 0.96) skewX(2deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.95, 1.06) skewX(-2deg);
+    opacity: 0.85;
+  }
+  75% {
+    transform: scale(1.05) skewX(1deg);
+    opacity: 1;
+  }
+}
+
+@keyframes snitchGlide {
+  0% {
+    transform: translate(0px, 0px) rotate(-4deg);
+  }
+  25% {
+    transform: translate(38px, -14px) rotate(3deg);
+  }
+  50% {
+    transform: translate(72px, 4px) rotate(-2deg);
+  }
+  75% {
+    transform: translate(30px, 12px) rotate(5deg);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(-4deg);
+  }
+}
+
+@keyframes wingFlutterLeft {
+  0%, 100% {
+    transform: rotate(-18deg) scaleY(1);
+  }
+  50% {
+    transform: rotate(24deg) scaleY(0.75);
+  }
+}
+
+@keyframes wingFlutterRight {
+  0%, 100% {
+    transform: rotate(18deg) scaleY(1);
+  }
+  50% {
+    transform: rotate(-24deg) scaleY(0.75);
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(25deg);
+  }
+}
+
+@keyframes steamRise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.85);
+  }
+  45% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.15);
+  }
+}
+
+@keyframes owlSway {
+  0%, 100% {
+    transform: rotate(-2deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(2deg) translateY(-4px);
+  }
+}
+
+.animate-leviosa {
+  animation: leviosa 4.2s ease-in-out infinite;
+}
+
+.animate-candle-float {
+  animation: candleFloat 5s ease-in-out infinite;
+}
+
+.animate-flame {
+  transform-origin: center bottom;
+  animation: flameFlicker 1.4s ease-in-out infinite;
+}
+
+.animate-snitch {
+  animation: snitchGlide 7.5s ease-in-out infinite;
+}
+
+.animate-wing-left {
+  transform-origin: right center;
+  animation: wingFlutterLeft 0.16s ease-in-out infinite;
+}
+
+.animate-wing-right {
+  transform-origin: left center;
+  animation: wingFlutterRight 0.16s ease-in-out infinite;
+}
+
+.animate-sparkle {
+  animation: sparkleTwinkle 3.2s ease-in-out infinite;
+}
+
+.animate-steam {
+  animation: steamRise 2.8s ease-out infinite;
+}
+
+.animate-owl {
+  animation: owlSway 4.8s ease-in-out infinite;
+}
+
+.magical-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.magical-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(232, 210, 169, 0.28) 45%,
+    rgba(200, 155, 94, 0.18) 55%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.75s ease;
+  pointer-events: none;
+}
+
+.magical-card:hover::after {
+  transform: translateX(120%);
+}
+
+/* Scrollbar sutil en tonos pergamino y bronce */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f4ebdc;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c89b5e;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9c7040;
+}
