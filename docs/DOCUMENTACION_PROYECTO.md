@@ -216,5 +216,102 @@ El repositorio utiliza la siguiente estrategia de ramas:
    ```
 2. Realiza commits claros usando prefijos convencionales (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`).
 3. Sube tu rama (`git push origin dev/<tu-nombre>`) y crea un **Pull Request** hacia `main` usando la plantilla del repositorio.
-4. GitHub Actions ejecutará automáticamente el flujo `Mandragora CI` (build de backend + lint y build de frontend).
-5. Una vez probado en `main`, promueve los cambios a `production` mediante Pull Request.
+---
+
+## 9. Patrones de Diseño Utilizados (Qué son, Por qué y Diagramas)
+
+En el desarrollo de **Mandrágora** se aplicaron patrones de diseño concretos para resolver problemas reales de una cafetería (cambios de precios en el menú, múltiples métodos de cobro, comunicación instantánea entre caja y cocina, y tolerancia a fallos).
+
+### 9.1 Patrón Snapshot (Copia Inmutable en Comandas)
+- **Ubicación en el código:** `cafeteria-backend/src/schemas/comanda.schema.ts` (`OrdenItemSchema` embebido en `Comanda`).
+- **¿Qué es?** En lugar de guardar únicamente el ID del producto, el subesquema `OrdenItem` guarda una **copia instantánea ("fotografía")** del `nombre` y del `precioUnitario` tal como estaban en el momento exacto en que el cliente realizó su pedido.
+- **¿Por qué se utilizó?** Si en el futuro el administrador sube el precio de la *Cerveza de Mantequilla* de `$92` a `$105` o le cambia el nombre en el menú (`ItemMenu`), las comandas históricas y los cortes de caja pasados **no se alteran** y conservan el monto real que pagó el cliente ese día.
+
+### 9.2 Patrón Strategy (Estrategia en Métodos de Pago)
+- **Ubicación en el código:** `cafeteria-backend/src/schemas/transaccion-financiera.schema.ts` (`metodoPago`) y `cafeteria-backend/src/finances/finances.service.ts`.
+- **¿Qué es?** Define una familia de métodos de cobro intercambiables (`Efectivo`, `Clip`, `Amex`, `Contactless`, `Link`, `N/A`) tratados de manera uniforme por el módulo financiero para registrar ingresos/egresos y agrupar el corte diario.
+- **¿Por qué se utilizó?** Permite aceptar distintas formas de pago físicas o digitales desde el POS y desglosarlas en el corte sin duplicar la lógica de creación de transacciones ni modificar el flujo de comandas si mañana se agrega otro método (por ejemplo, transferencia SPEI).
+
+### 9.3 Patrón Observer / Publish-Subscribe (Tiempo Real con WebSockets)
+- **Ubicación en el código:** `cafeteria-backend/src/gateways/kitchen.gateway.ts` (`KitchenGateway`) junto con `socket.io-client` en `PosDashboardView.tsx` y `KitchenView.tsx`.
+- **¿Qué es?** El servidor actúa como emisor (*Subject*) y las pantallas de **Cocina** y **Caja** se suscriben a salas (`join-room`: `'cocina'` y `'caja'`) como observadores (*Observers*). Cuando ocurre un cambio (`nueva orden` o `OrdenActualizada`), el servidor avisa automáticamente a los interesados.
+- **¿Por qué se utilizó?** Para que cocina vea pedidos nuevos o cambios de productos al instante sin tener que recargar la página manualmente, y para que caja sepa en vivo cuando un platillo ya está `Lista`.
+
+### 9.4 Patrón Facade + Fallback (Capa Unificada en Frontend)
+- **Ubicación en el código:** `cafeteria-frontend/src/services/mandragoraApi.ts`.
+- **¿Qué es?** Envuelve todas las llamadas REST (`Axios`), la normalización de estados (`normalizeEstadoComanda`) y un respaldo automático en `localStorage` detrás de una única interfaz (`mandragoraApi`).
+- **¿Por qué se utilizó?** Mantiene las vistas de React limpias y desacopladas de HTTP, evita errores de formato (como `"En preparacion"` vs `"En Preparacion"`) y permite usar el sistema en **Modo Demo Local** si el servidor no está encendido.
+
+### 9.5 Inyección de Dependencias y Capas (NestJS)
+- **Ubicación en el código:** Módulos `menu/`, `orders/` y `finances/` en `cafeteria-backend/src/`.
+- **¿Qué es?** Separa cada módulo en **Controller** (rutas HTTP), **DTO** (validación de datos), **Service** (reglas de negocio) y **Schema/Model** (acceso a MongoDB), inyectados automáticamente por el contenedor de NestJS.
+- **¿Por qué se utilizó?** Facilita las pruebas, el mantenimiento y el trabajo paralelo entre los integrantes del equipo (`Manuel`, `Derek` y `Diego`).
+
+### 9.6 Diagrama de los Patrones de Diseño en Mandrágora
+
+```mermaid
+flowchart TB
+    subgraph FE["Frontend (Patrón Facade + Observer Cliente)"]
+        POS["POS / Caja"]
+        KDS["Cocina (KDS)"]
+        API["mandragoraApi (Facade + Fallback localStorage)"]
+        POS --> API
+        KDS --> API
+    end
+
+    subgraph BE["Backend NestJS (Capas + Inyección de Dependencias)"]
+        OC["OrdersController / Service"]
+        FC["FinancesController / Service"]
+        GW["KitchenGateway (Patrón Observer / Pub-Sub)"]
+        OC -->|Emite 'nueva orden' / 'OrdenActualizada'| GW
+    end
+
+    subgraph DB["MongoDB (cafeteria_pos)"]
+        MENU["ItemMenu (productos)"]
+        CMD["Comanda + OrdenItem (Patrón Snapshot: copia nombre y precioUnitario)"]
+        FIN["TransaccionFinanciera (Patrón Strategy: Efectivo | Clip | Amex | Contactless | Link)"]
+    end
+
+    API -->|HTTP REST| OC
+    API -->|HTTP REST| FC
+    GW -.->|Notificación en vivo| POS
+    GW -.->|Notificación en vivo| KDS
+    MENU -.->|Copia al momento de ordenar| CMD
+    OC --> CMD
+    FC --> FIN
+```
+
+```mermaid
+classDiagram
+    class ItemMenu {
+        +ObjectId _id
+        +string nombre
+        +number precio
+        +boolean activo
+    }
+    class Comanda {
+        +ObjectId _id
+        +string clienteOMesa
+        +string estado
+        +number total
+    }
+    class OrdenItemSnapshot {
+        <<Patrón Snapshot>>
+        +ObjectId productoId
+        +string nombre
+        +number cantidad
+        +number precioUnitario
+    }
+    class TransaccionFinanciera {
+        <<Patrón Strategy>>
+        +ObjectId comanda_id
+        +string tipoMovimiento
+        +number monto
+        +string metodoPago
+    }
+
+    ItemMenu "1" ..> "*" OrdenItemSnapshot : copia datos históricos
+    Comanda "1" *-- "1..*" OrdenItemSnapshot : embebido
+    Comanda "1" --> "0..1" TransaccionFinanciera : genera cobro
+```
+
