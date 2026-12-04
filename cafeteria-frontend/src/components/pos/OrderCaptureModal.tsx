@@ -1,16 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { mandragoraApi } from '../../services/mandragoraApi';
-import type { ItemMenu, ItemOrdenDto } from '../../types';
+import type { Comanda, ItemMenu, ItemOrdenDto } from '../../types';
 
 interface Props {
+  orderToEdit?: Comanda;
   onOrderCreated: () => void;
   onClose: () => void;
 }
 
-export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) => {
+export const OrderCaptureModal: React.FC<Props> = ({
+  orderToEdit,
+  onOrderCreated,
+  onClose,
+}) => {
+  const isEditing = Boolean(orderToEdit);
   const [menu, setMenu] = useState<ItemMenu[]>([]);
-  const [mesa, setMesa] = useState<string>('');
-  const [itemsSeleccionados, setItemsSeleccionados] = useState<ItemOrdenDto[]>([]);
+  const [mesa, setMesa] = useState<string>(orderToEdit?.clienteOMesa ?? '');
+  const [itemsSeleccionados, setItemsSeleccionados] = useState<ItemOrdenDto[]>(
+    orderToEdit ? orderToEdit.items.map((item) => ({ ...item })) : []
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [enviando, setEnviando] = useState<boolean>(false);
 
@@ -47,6 +55,7 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
   }
 
   function cambiarCantidad(productoId: string, delta: number) {
+    setErrorMsg(null);
     setItemsSeleccionados(
       itemsSeleccionados
         .map((item) =>
@@ -56,22 +65,51 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
     );
   }
 
+  function quitarItem(productoId: string) {
+    setErrorMsg(null);
+    setItemsSeleccionados((prev) => prev.filter((item) => item.productoId !== productoId));
+  }
+
   async function enviarComanda(e: React.FormEvent) {
     e.preventDefault();
     if (mesa.trim() === '' || itemsSeleccionados.length === 0) {
-      setErrorMsg('Por favor ingresa la mesa o cliente y al menos un producto.');
+      setErrorMsg(
+        isEditing
+          ? 'La comanda debe tener al menos un producto. Si el cliente la anuló, usa "Cancelar Comanda".'
+          : 'Por favor ingresa la mesa o cliente y al menos un producto.'
+      );
       return;
     }
 
     setEnviando(true);
     setErrorMsg(null);
     try {
-      await mandragoraApi.createOrder(mesa.trim(), itemsSeleccionados);
+      if (orderToEdit) {
+        await mandragoraApi.updateOrderItems(orderToEdit._id, itemsSeleccionados, mesa.trim());
+      } else {
+        await mandragoraApi.createOrder(mesa.trim(), itemsSeleccionados);
+      }
       onOrderCreated();
       onClose();
     } catch (error) {
-      console.error('Error al enviar la comanda', error);
-      setErrorMsg('No se pudo registrar la comanda. Intenta de nuevo.');
+      console.error('Error al guardar la comanda', error);
+      setErrorMsg('No se pudo guardar la comanda. Intenta de nuevo.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function cancelarComandaCompleta() {
+    if (!orderToEdit) return;
+    setEnviando(true);
+    setErrorMsg(null);
+    try {
+      await mandragoraApi.updateOrderStatus(orderToEdit._id, 'Cancelada');
+      onOrderCreated();
+      onClose();
+    } catch (error) {
+      console.error('Error al cancelar comanda', error);
+      setErrorMsg('No se pudo cancelar la comanda.');
     } finally {
       setEnviando(false);
     }
@@ -91,10 +129,12 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
               className="text-xl font-bold text-mandragora-espresso"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Digitación de Comanda
+              {isEditing ? 'Modificar / Cambiar Productos' : 'Digitación de Comanda'}
             </h2>
             <p className="text-xs text-mandragora-bronze">
-              Captura en Caja (POS) y envío automático a Cocina
+              {isEditing
+                ? 'Quita, ajusta cantidades o agrega reemplazos; el total se recalcula automáticamente'
+                : 'Captura en Caja (POS) y envío automático a Cocina'}
             </p>
           </div>
           <button
@@ -167,7 +207,7 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
             <div className="bg-mandragora-parchment/70 p-4 rounded-xl border border-mandragora-champagne flex flex-col justify-between">
               <div>
                 <h3 className="text-xs font-bold text-mandragora-bronze uppercase tracking-wider mb-3">
-                  Comanda Actual
+                  Productos en Comanda
                 </h3>
                 {itemsSeleccionados.length === 0 ? (
                   <p className="text-xs text-mandragora-bronze/70 italic mt-6 text-center">
@@ -180,13 +220,15 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
                         key={item.productoId}
                         className="flex justify-between items-center text-xs border-b border-mandragora-champagne pb-2 gap-2"
                       >
-                        <div>
-                          <p className="font-semibold text-mandragora-espresso">{item.nombre}</p>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-mandragora-espresso truncate">
+                            {item.nombre}
+                          </p>
                           <p className="text-[11px] text-mandragora-bronze">
                             ${(item.cantidad * item.precioUnitario).toFixed(2)} MXN
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => cambiarCantidad(item.productoId, -1)}
@@ -202,6 +244,14 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
                           >
                             +
                           </button>
+                          <button
+                            type="button"
+                            title="Quitar producto de la comanda"
+                            onClick={() => quitarItem(item.productoId)}
+                            className="ml-1 px-2 h-6 rounded-md bg-mandragora-terracotta/15 text-mandragora-terracotta hover:bg-mandragora-terracotta hover:text-white font-semibold transition cursor-pointer"
+                          >
+                            Quitar
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -209,9 +259,11 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
                 )}
               </div>
 
-              <div className="border-t border-mandragora-champagne pt-3 mt-4">
-                <div className="flex justify-between items-baseline font-bold text-mandragora-espresso mb-4">
-                  <span className="text-sm">Total a Cocina:</span>
+              <div className="border-t border-mandragora-champagne pt-3 mt-4 space-y-2.5">
+                <div className="flex justify-between items-baseline font-bold text-mandragora-espresso">
+                  <span className="text-sm">
+                    {isEditing ? 'Nuevo Total:' : 'Total a Cocina:'}
+                  </span>
                   <span className="text-lg text-mandragora-bronze">
                     ${totalComanda.toFixed(2)} MXN
                   </span>
@@ -221,8 +273,22 @@ export const OrderCaptureModal: React.FC<Props> = ({ onOrderCreated, onClose }) 
                   disabled={enviando}
                   className="w-full py-2.5 btn-mandragora font-bold rounded-xl text-xs cursor-pointer disabled:opacity-60"
                 >
-                  {enviando ? 'Transmitiendo...' : 'Transmitir a Cocina ⚡'}
+                  {enviando
+                    ? 'Guardando...'
+                    : isEditing
+                    ? 'Guardar Cambios en Comanda ✓'
+                    : 'Transmitir a Cocina ⚡'}
                 </button>
+                {isEditing && (
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={cancelarComandaCompleta}
+                    className="w-full py-2 rounded-xl text-xs font-semibold border border-mandragora-terracotta/40 text-mandragora-terracotta hover:bg-mandragora-terracotta hover:text-white transition cursor-pointer"
+                  >
+                    Cancelar Comanda Completa
+                  </button>
+                )}
               </div>
             </div>
           </div>

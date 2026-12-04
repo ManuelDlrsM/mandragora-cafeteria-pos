@@ -18,6 +18,8 @@ export const PosDashboardView: React.FC = () => {
   const [menu, setMenu] = useState<ItemMenu[]>([]);
   const [ordenes, setOrdenes] = useState<Comanda[]>([]);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [editingOrder, setEditingOrder] = useState<Comanda | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [showNewProduct, setShowNewProduct] = useState<boolean>(false);
   const [cobrandoId, setCobrandoId] = useState<string | null>(null);
   const [metodoCobro, setMetodoCobro] = useState<MetodoPago>('Efectivo');
@@ -135,6 +137,33 @@ export const PosDashboardView: React.FC = () => {
       await cargarDatos();
     } catch (error) {
       console.error('Error al cobrar comanda', error);
+    }
+  }
+
+  async function handleCancelarOrden(orden: Comanda) {
+    try {
+      await mandragoraApi.updateOrderStatus(orden._id, 'Cancelada');
+      setConfirmCancelId(null);
+      setCobrandoId(null);
+      setStatusNotice(`Comanda de "${orden.clienteOMesa}" cancelada.`);
+      await cargarDatos();
+    } catch (error) {
+      console.error('Error al cancelar comanda', error);
+    }
+  }
+
+  async function handleQuitarProducto(orden: Comanda, productoId: string, nombre: string) {
+    const restantes = orden.items.filter((i) => i.productoId !== productoId);
+    if (restantes.length === 0) {
+      setConfirmCancelId(orden._id);
+      return;
+    }
+    try {
+      await mandragoraApi.updateOrderItems(orden._id, restantes);
+      setStatusNotice(`Se quitó "${nombre}" de la comanda de ${orden.clienteOMesa}.`);
+      await cargarDatos();
+    } catch (error) {
+      console.error('Error al quitar producto de comanda', error);
     }
   }
 
@@ -376,13 +405,35 @@ export const PosDashboardView: React.FC = () => {
                     className="bg-mandragora-ivory/80 border border-mandragora-champagne p-4 rounded-xl space-y-2.5"
                   >
                     <div className="flex justify-between items-start gap-2">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <span className="text-mandragora-espresso font-bold text-base">
                           {orden.clienteOMesa}
                         </span>
-                        <p className="text-xs text-mandragora-bronze mt-0.5">
-                          {orden.items.map((i) => `${i.cantidad}× ${i.nombre}`).join(' · ')}
-                        </p>
+                        <ul className="mt-1.5 space-y-1">
+                          {orden.items.map((item, idx) => (
+                            <li
+                              key={`${item.productoId}-${idx}`}
+                              className="flex items-center justify-between gap-2 text-xs text-mandragora-bronze"
+                            >
+                              <span>
+                                <strong className="text-mandragora-ochre">{item.cantidad}×</strong>{' '}
+                                {item.nombre}
+                              </span>
+                              {esPagable && orden.items.length > 1 && (
+                                <button
+                                  type="button"
+                                  title={`Cancelar ${item.nombre}`}
+                                  onClick={() =>
+                                    handleQuitarProducto(orden, item.productoId, item.nombre)
+                                  }
+                                  className="px-1.5 py-0.5 rounded text-[10px] text-mandragora-terracotta hover:bg-mandragora-terracotta/15 cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                       <span
                         className={`text-[10px] px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider border shrink-0 ${
@@ -398,16 +449,56 @@ export const PosDashboardView: React.FC = () => {
                         Total: ${orden.total.toFixed(2)} MXN
                       </span>
 
-                      {esPagable && cobrandoId !== orden._id && (
-                        <button
-                          type="button"
-                          onClick={() => setCobrandoId(orden._id)}
-                          className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-mandragora-espresso text-mandragora-champagne hover:bg-mandragora-bark transition cursor-pointer"
-                        >
-                          Cobrar Cuenta
-                        </button>
+                      {esPagable && cobrandoId !== orden._id && confirmCancelId !== orden._id && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingOrder(orden)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-mandragora-champagne bg-white text-mandragora-espresso hover:bg-mandragora-parchment transition cursor-pointer"
+                          >
+                            Editar / Cambiar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(orden._id)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-mandragora-terracotta/40 text-mandragora-terracotta hover:bg-mandragora-terracotta hover:text-white transition cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCobrandoId(orden._id)}
+                            className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-mandragora-espresso text-mandragora-champagne hover:bg-mandragora-bark transition cursor-pointer"
+                          >
+                            Cobrar Cuenta
+                          </button>
+                        </div>
                       )}
                     </div>
+
+                    {esPagable && confirmCancelId === orden._id && (
+                      <div className="bg-mandragora-terracotta/10 border border-mandragora-terracotta/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-mandragora-terracotta">
+                          ¿Cancelar toda la comanda?
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(null)}
+                            className="px-2.5 py-1 rounded-lg text-xs text-mandragora-bronze hover:text-mandragora-espresso cursor-pointer"
+                          >
+                            Volver
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelarOrden(orden)}
+                            className="px-3 py-1 rounded-lg text-xs font-bold bg-mandragora-terracotta text-white hover:brightness-110 cursor-pointer"
+                          >
+                            Sí, Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {esPagable && cobrandoId === orden._id && (
                       <div className="bg-mandragora-parchment border border-mandragora-gold/60 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
@@ -453,12 +544,22 @@ export const PosDashboardView: React.FC = () => {
         </section>
       </div>
 
-      {isModalOpen && (
+      {(isModalOpen || editingOrder) && (
         <OrderCaptureModal
-          onClose={() => setIsModalOpen(false)}
-          onOrderCreated={() => {
+          orderToEdit={editingOrder ?? undefined}
+          onClose={() => {
             setIsModalOpen(false);
-            setStatusNotice('Nueva comanda enviada a Cocina.');
+            setEditingOrder(null);
+          }}
+          onOrderCreated={() => {
+            const wasEditing = Boolean(editingOrder);
+            setIsModalOpen(false);
+            setEditingOrder(null);
+            setStatusNotice(
+              wasEditing
+                ? 'Comanda actualizada y sincronizada con Cocina.'
+                : 'Nueva comanda enviada a Cocina.'
+            );
             cargarDatos();
           }}
         />

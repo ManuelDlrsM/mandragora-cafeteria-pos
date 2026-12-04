@@ -1,8 +1,9 @@
 import { Controller, Post, Body , Get, Patch, Param, Query} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDTO } from './dto/updateOrderStatus.dto';
+import { UpdateOrderItemsDto } from './dto/update-order-items.dto';
 
 
 @ApiTags('Orders')
@@ -23,6 +24,18 @@ export class OrdersController {
     @ApiResponse({status: 200, description: 'Lista de comandas devuelta correctamente'})
     obtenerOrdenes(@Query('estado') estado?: string){
         return this.ordersService.obtenerOrdenes(estado);
+    }
+
+    @Patch(':id/items')
+    @ApiOperation({ summary: 'Actualizar productos de una comanda (agregar, cambiar o quitar artículos)' })
+    @ApiResponse({ status: 200, description: 'Productos de la comanda actualizados correctamente' })
+    @ApiResponse({ status: 400, description: 'Comanda cerrada o datos inválidos' })
+    @ApiResponse({ status: 404, description: 'No se encontró la comanda' })
+    actualizarItems(
+        @Param('id') id: string,
+        @Body() updateOrderItemsDto: UpdateOrderItemsDto
+    ) {
+        return this.ordersService.actualizarItems(id, updateOrderItemsDto);
     }
 
     @Patch(':id/estado')
